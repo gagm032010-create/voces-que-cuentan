@@ -37,7 +37,15 @@ async function cargar(){
     const t=document.createElement("strong"); t.textContent=m.nombre+" — "+new Date(m.creado).toLocaleString();
     const au=document.createElement("audio"); au.controls=true; au.src=url;
     const dl=document.createElement("a"); dl.href=url; dl.download=m.nombre.replace(/[^\w-]+/g,"_")+"-"+m.ruta; dl.textContent="⬇ Descargar";
-    div.append(t,au,dl); $("lista").appendChild(div);
+    const del=document.createElement("button"); del.textContent="🗑 Eliminar"; del.style.background="#c0392b";
+    del.onclick=async()=>{
+      if(!confirm("¿Eliminar el mensaje de "+m.nombre+"? No se puede deshacer."))return;
+      const r1=await fetch(URL_API+"/storage/v1/object/audios/"+m.ruta,{method:"DELETE",headers:h});
+      const r2=await fetch(URL_API+"/rest/v1/mensajes?id=eq."+m.id,{method:"DELETE",headers:h});
+      if(!r1.ok||!r2.ok){alert("No se pudo eliminar.");return}
+      cargar();
+    };
+    div.append(t,au,dl,del); $("lista").appendChild(div);
   }
   $("estado").textContent=items.length+" mensaje(s)";
 }
