@@ -24,20 +24,24 @@ $("grabar").onclick=async()=>{
   }catch(e){alert("Debes permitir el acceso al micrófono.")}
 };
 $("detener").onclick=()=>{grabadora.stop();$("grabar").disabled=false;$("detener").disabled=true;$("estado").textContent="Grabación terminada."};
+let enviando=false;
 $("enviar").onclick=async()=>{
+  if(enviando)return;
   const nombre=$("nombre").value.trim();
   if(!nombre||!actual){alert("Escribe tu nombre y graba un audio.");return}
+  enviando=true; const aEnviar=actual; actual=null;
   $("enviar").disabled=true; $("estado").textContent="Enviando...";
   try{
-    const ext=(actual.type.includes("mp4")?"m4a":actual.type.includes("ogg")?"ogg":"webm");
+    const ext=(aEnviar.type.includes("mp4")?"m4a":aEnviar.type.includes("ogg")?"ogg":"webm");
     const ruta=Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+ext;
     const h={apikey:KEY,Authorization:"Bearer "+KEY};
-    let r=await fetch(URL_API+"/storage/v1/object/audios/"+ruta,{method:"POST",headers:{...h,"Content-Type":actual.type||"audio/webm"},body:actual});
+    let r=await fetch(URL_API+"/storage/v1/object/audios/"+ruta,{method:"POST",headers:{...h,"Content-Type":aEnviar.type||"audio/webm"},body:aEnviar});
     if(!r.ok)throw 1;
     r=await fetch(URL_API+"/rest/v1/mensajes",{method:"POST",headers:{...h,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({nombre,ruta})});
     if(!r.ok)throw 1;
     $("estado").textContent="¡Gracias! Tu mensaje fue enviado ✅";
-    $("audio").removeAttribute("src"); actual=null;
-  }catch(e){$("estado").textContent="No se pudo enviar. Intenta de nuevo.";$("enviar").disabled=false}
+    $("audio").removeAttribute("src");
+  }catch(e){actual=aEnviar;$("estado").textContent="No se pudo enviar. Intenta de nuevo.";$("enviar").disabled=false}
+  enviando=false;
 };
 </script></body></html>
