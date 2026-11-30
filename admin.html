@@ -23,7 +23,9 @@ $("entrar").onclick=async()=>{
   if(!d.access_token){alert("Correo o contraseña incorrectos.");return}
   token=d.access_token; $("login").style.display="none"; $("panel").style.display="block"; cargar();
 };
+let cargando=false;
 async function cargar(){
+  if(cargando)return; cargando=true;
   $("estado").textContent="Cargando...";
   const h={apikey:KEY,Authorization:"Bearer "+token};
   const r=await fetch(URL_API+"/rest/v1/mensajes?select=*&order=creado.asc",{headers:h});
@@ -47,7 +49,7 @@ async function cargar(){
     };
     div.append(t,au,dl,del); $("lista").appendChild(div);
   }
-  $("estado").textContent=items.length+" mensaje(s)";
+  $("estado").textContent=items.length+" mensaje(s)"; cargando=false;
 }
 $("unir").onclick=async()=>{
   if(!items.length)return;
