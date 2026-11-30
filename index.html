@@ -1,159 +1,43 @@
 <!doctype html>
-<html lang="es">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Voces que cuentan</title>
-<style>
-body { font-family: Arial, sans-serif; background: #f3f0ff; text-align: center; padding: 20px; color: #29234c; }
-.container { max-width: 550px; margin: auto; background: white; padding: 25px; border-radius: 20px; box-shadow: 0 4px 15px #0002; }
-h1 { color: #5948c7; }
-input { width: 90%; padding: 13px; margin: 15px 0; border: 1px solid #ccc; border-radius: 10px; }
-button { padding: 13px 18px; margin: 6px; border: none; border-radius: 10px; background: #5948c7; color: white; cursor: pointer; }
-button:disabled { opacity: .5; }
-audio { width: 100%; margin-top: 10px; }
-.mensaje { padding: 15px; margin-top: 12px; background: #f1efff; border-radius: 10px; }
-</style>
-</head>
-<body>
-<div class="container">
-  <h1>🎙️ Voces que cuentan</h1>
-  <p>Deja tu mensaje de voz y comparte tus palabras.</p>
-  <input id="nombre" placeholder="Escribe tu nombre">
-  <br>
-  <button id="grabar">Iniciar grabación</button>
-  <button id="detener" disabled>Detener</button>
-  <p id="estado">Esperando grabación...</p>
-  <audio id="audio" controls></audio>
-  <br>
-  <button id="guardar" disabled>Guardar mensaje</button>
-  <h2>Mensajes recibidos</h2>
-  <div id="lista"></div>
-  <button id="unir" disabled>Unir todos los audios</button>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Voces que cuentan</title><style>body{font-family:Arial,sans-serif;background:#f3f0ff;text-align:center;padding:20px;color:#29234c}.container{max-width:550px;margin:auto;background:#fff;padding:25px;border-radius:20px;box-shadow:0 4px 15px #0002}h1{color:#5948c7}input{width:90%;padding:13px;margin:10px 0;border:1px solid #ccc;border-radius:10px}button{padding:13px 18px;margin:6px;border:none;border-radius:10px;background:#5948c7;color:#fff;cursor:pointer}button:disabled{opacity:.5}audio{width:100%;margin-top:10px}.mensaje{padding:15px;margin-top:12px;background:#f1efff;border-radius:10px}</style></head>
+<body><div class="container">
+<h1>🎙️ Voces que cuentan</h1>
+<p>Deja tu mensaje de voz y comparte tus palabras.</p>
+<input id="nombre" placeholder="Escribe tu nombre" maxlength="80"><br>
+<button id="grabar">Iniciar grabación</button><button id="detener" disabled>Detener</button>
+<p id="estado">Esperando grabación...</p>
+<audio id="audio" controls></audio><br>
+<button id="enviar" disabled>Enviar mensaje</button>
 </div>
 <script>
-let grabadora;
-let partes = [];
-let audioActual = null;
-let mensajes = [];
-
-const grabar = document.getElementById("grabar");
-const detener = document.getElementById("detener");
-const guardar = document.getElementById("guardar");
-const audio = document.getElementById("audio");
-
-grabar.onclick = async () => {
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    partes = [];
-    grabadora = new MediaRecorder(stream);
-    grabadora.ondataavailable = e => { if (e.data.size > 0) partes.push(e.data); };
-    grabadora.onstop = () => {
-      audioActual = new Blob(partes, { type: grabadora.mimeType });
-      audio.src = URL.createObjectURL(audioActual);
-      guardar.disabled = false;
-      stream.getTracks().forEach(t => t.stop());
-    };
-    grabadora.start();
-    grabar.disabled = true;
-    detener.disabled = false;
-    document.getElementById("estado").textContent = "Grabando mensaje...";
-  } catch (error) {
-    alert("Debes permitir el acceso al micrófono.");
-  }
+const URL_API="https://bbjqtwnsecqujukodute.supabase.co", KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJianF0d25zZWNxdWp1a29kdXRlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwNjQwNzksImV4cCI6MjExMTY0MDA3OX0.bH0b0hQIpV_pJAlhDWHUTTXOl0picIHvu67uioZg6AE";
+let grabadora, partes=[], actual=null;
+const $=id=>document.getElementById(id);
+$("grabar").onclick=async()=>{
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    partes=[]; grabadora=new MediaRecorder(stream);
+    grabadora.ondataavailable=e=>{if(e.data.size>0)partes.push(e.data)};
+    grabadora.onstop=()=>{actual=new Blob(partes,{type:grabadora.mimeType});$("audio").src=window.URL.createObjectURL(actual);$("enviar").disabled=false;stream.getTracks().forEach(t=>t.stop())};
+    grabadora.start(); $("grabar").disabled=true; $("detener").disabled=false; $("estado").textContent="Grabando mensaje...";
+  }catch(e){alert("Debes permitir el acceso al micrófono.")}
 };
-
-detener.onclick = () => {
-  grabadora.stop();
-  grabar.disabled = false;
-  detener.disabled = true;
-  document.getElementById("estado").textContent = "Grabación terminada.";
+$("detener").onclick=()=>{grabadora.stop();$("grabar").disabled=false;$("detener").disabled=true;$("estado").textContent="Grabación terminada."};
+$("enviar").onclick=async()=>{
+  const nombre=$("nombre").value.trim();
+  if(!nombre||!actual){alert("Escribe tu nombre y graba un audio.");return}
+  $("enviar").disabled=true; $("estado").textContent="Enviando...";
+  try{
+    const ext=(actual.type.includes("mp4")?"m4a":actual.type.includes("ogg")?"ogg":"webm");
+    const ruta=Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+ext;
+    const h={apikey:KEY,Authorization:"Bearer "+KEY};
+    let r=await fetch(URL_API+"/storage/v1/object/audios/"+ruta,{method:"POST",headers:{...h,"Content-Type":actual.type||"audio/webm"},body:actual});
+    if(!r.ok)throw 1;
+    r=await fetch(URL_API+"/rest/v1/mensajes",{method:"POST",headers:{...h,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({nombre,ruta})});
+    if(!r.ok)throw 1;
+    $("estado").textContent="¡Gracias! Tu mensaje fue enviado ✅";
+    $("audio").removeAttribute("src"); actual=null;
+  }catch(e){$("estado").textContent="No se pudo enviar. Intenta de nuevo.";$("enviar").disabled=false}
 };
-
-guardar.onclick = () => {
-  const nombre = document.getElementById("nombre").value.trim();
-  if (!nombre || !audioActual) {
-    alert("Escribe tu nombre y graba un audio.");
-    return;
-  }
-  mensajes.push({ nombre: nombre, archivo: audioActual });
-  mostrarMensajes();
-  guardar.disabled = true;
-  document.getElementById("estado").textContent = "Mensaje guardado en esta sesión.";
-};
-
-function mostrarMensajes() {
-  const lista = document.getElementById("lista");
-  lista.innerHTML = "";
-  mensajes.forEach((m, i) => {
-    const div = document.createElement("div");
-    div.className = "mensaje";
-    const titulo = document.createElement("strong");
-    titulo.textContent = m.nombre;
-    const reproductor = document.createElement("audio");
-    reproductor.controls = true;
-    reproductor.src = URL.createObjectURL(m.archivo);
-    div.append(titulo, reproductor);
-    lista.appendChild(div);
-  });
-  document.getElementById("unir").disabled = mensajes.length === 0;
-}
-
-document.getElementById("unir").onclick = async () => {
-  try {
-    const contexto = new AudioContext();
-    const pistas = [];
-    for (const m of mensajes) {
-      const buffer = await m.archivo.arrayBuffer();
-      pistas.push(await contexto.decodeAudioData(buffer));
-    }
-    const frecuencia = contexto.sampleRate;
-    const duracion = pistas.reduce((s, p) => s + p.duration, 0);
-    const salida = contexto.createBuffer(1, Math.ceil(duracion * frecuencia), frecuencia);
-    let posicion = 0;
-    for (const pista of pistas) {
-      const datos = pista.getChannelData(0);
-      const destino = salida.getChannelData(0);
-      for (let i = 0; i < datos.length; i++) destino[posicion + i] = datos[i];
-      posicion += datos.length;
-    }
-    const wav = convertirWAV(salida);
-    const enlace = document.createElement("a");
-    enlace.href = URL.createObjectURL(wav);
-    enlace.download = "todos-los-mensajes.wav";
-    enlace.click();
-    await contexto.close();
-  } catch (e) {
-    alert("No se pudieron unir los audios.");
-  }
-};
-
-function convertirWAV(buffer) {
-  const datos = buffer.getChannelData(0);
-  const salida = new ArrayBuffer(44 + datos.length * 2);
-  const vista = new DataView(salida);
-  function escribir(texto, pos) {
-    for (let i = 0; i < texto.length; i++) vista.setUint8(pos + i, texto.charCodeAt(i));
-  }
-  escribir("RIFF", 0);
-  vista.setUint32(4, 36 + datos.length * 2, true);
-  escribir("WAVE", 8);
-  escribir("fmt ", 12);
-  vista.setUint32(16, 16, true);
-  vista.setUint16(20, 1, true);
-  vista.setUint16(22, 1, true);
-  vista.setUint32(24, buffer.sampleRate, true);
-  vista.setUint32(28, buffer.sampleRate * 2, true);
-  vista.setUint16(32, 2, true);
-  vista.setUint16(34, 16, true);
-  escribir("data", 36);
-  vista.setUint32(40, datos.length * 2, true);
-  for (let i = 0; i < datos.length; i++) {
-    const valor = Math.max(-1, Math.min(1, datos[i]));
-    vista.setInt16(44 + i * 2, valor < 0 ? valor * 32768 : valor * 32767, true);
-  }
-  return new Blob([salida], { type: "audio/wav" });
-}
-</script>
-</body>
-</html>
+</script></body></html>
