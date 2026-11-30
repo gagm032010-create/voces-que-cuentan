@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Administrador</title><style>body{font-family:Arial,sans-serif;background:#f3f0ff;text-align:center;padding:20px;color:#29234c}.container{max-width:550px;margin:auto;background:#fff;padding:25px;border-radius:20px;box-shadow:0 4px 15px #0002}h1{color:#5948c7}input{width:90%;padding:13px;margin:10px 0;border:1px solid #ccc;border-radius:10px}button{padding:13px 18px;margin:6px;border:none;border-radius:10px;background:#5948c7;color:#fff;cursor:pointer}button:disabled{opacity:.5}audio{width:100%;margin-top:10px}.mensaje{padding:15px;margin-top:12px;background:#f1efff;border-radius:10px}</style></head>
+<body><div class="container">
+<h1>🔒 Mensajes recibidos</h1>
+<div id="login">
+<input id="email" type="email" placeholder="Correo"><br>
+<input id="pass" type="password" placeholder="Contraseña"><br>
+<button id="entrar">Entrar</button>
+</div>
+<div id="panel" style="display:none">
+<button id="unir">Descargar todos unidos (WAV)</button>
+<p id="estado"></p><div id="lista"></div>
+</div></div>
+<script>
+const URL_API="https://bbjqtwnsecqujukodute.supabase.co", KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJianF0d25zZWNxdWp1a29kdXRlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwNjQwNzksImV4cCI6MjExMTY0MDA3OX0.bH0b0hQIpV_pJAlhDWHUTTXOl0picIHvu67uioZg6AE";
+const $=id=>document.getElementById(id);
+let token="", items=[];
+$("entrar").onclick=async()=>{
+  const r=await fetch(URL_API+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json"},body:JSON.stringify({email:$("email").value.trim(),password:$("pass").value})});
+  const d=await r.json();
+  if(!d.access_token){alert("Correo o contraseña incorrectos.");return}
+  token=d.access_token; $("login").style.display="none"; $("panel").style.display="block"; cargar();
+};
+async function cargar(){
+  $("estado").textContent="Cargando...";
+  const h={apikey:KEY,Authorization:"Bearer "+token};
+  const r=await fetch(URL_API+"/rest/v1/mensajes?select=*&order=creado.asc",{headers:h});
+  const lista=await r.json(); items=[]; $("lista").innerHTML="";
+  for(const m of lista){
+    const a=await fetch(URL_API+"/storage/v1/object/authenticated/audios/"+m.ruta,{headers:h});
+    if(!a.ok)continue;
+    const blob=await a.blob(); items.push({m,blob});
+    const url=window.URL.createObjectURL(blob);
+    const div=document.createElement("div"); div.className="mensaje";
+    const t=document.createElement("strong"); t.textContent=m.nombre+" — "+new Date(m.creado).toLocaleString();
+    const au=document.createElement("audio"); au.controls=true; au.src=url;
+    const dl=document.createElement("a"); dl.href=url; dl.download=m.nombre.replace(/[^\w-]+/g,"_")+"-"+m.ruta; dl.textContent="⬇ Descargar";
+    div.append(t,au,dl); $("lista").appendChild(div);
+  }
+  $("estado").textContent=items.length+" mensaje(s)";
+}
+$("unir").onclick=async()=>{
+  if(!items.length)return;
+  try{
+    const ctx=new AudioContext(), pistas=[];
+    for(const i of items)pistas.push(await ctx.decodeAudioData(await i.blob.arrayBuffer()));
+    const fr=ctx.sampleRate, dur=pistas.reduce((s,p)=>s+p.duration,0);
+    const out=new Float32Array(Math.ceil(dur*fr)); let pos=0;
+    for(const p of pistas){
+      const d=p.getChannelData(0);
+      const nuevo=(p.sampleRate===fr)?d:d; out.set(d.subarray(0,Math.min(d.length,out.length-pos)),pos); pos+=d.length;
+    }
+    const wav=aWAV(out,fr), a=document.createElement("a");
+    a.href=window.URL.createObjectURL(wav); a.download="todos-los-mensajes.wav"; a.click(); await ctx.close();
+  }catch(e){alert("No se pudieron unir los audios.")}
+};
+function aWAV(datos,fr){
+  const b=new ArrayBuffer(44+datos.length*2), v=new DataView(b);
+  const w=(s,p)=>{for(let i=0;i<s.length;i++)v.setUint8(p+i,s.charCodeAt(i))};
+  w("RIFF",0);v.setUint32(4,36+datos.length*2,true);w("WAVE",8);w("fmt ",12);v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,fr,true);v.setUint32(28,fr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w("data",36);v.setUint32(40,datos.length*2,true);
+  for(let i=0;i<datos.length;i++){const x=Math.max(-1,Math.min(1,datos[i]));v.setInt16(44+i*2,x<0?x*32768:x*32767,true)}
+  return new Blob([b],{type:"audio/wav"});
+}
+</script></body></html>
